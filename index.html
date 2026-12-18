@@ -109,7 +109,7 @@ new GLTFLoader().load('auris.glb', gltf => {
   }
   scene.add(root);
   document.getElementById('load').remove();
-}, x => { if (x.total) document.getElementById('load').textContent = 'Ładowanie modelu… ' + Math.round(100 * x.loaded / x.total) + '%'; });
+}, x => { const p = x.total ? Math.min(100, Math.round(100 * x.loaded / x.total)) : 0; document.getElementById('load').textContent = p < 100 ? 'Ładowanie modelu… ' + p + '%' : 'Przygotowanie modelu…'; }, err => { document.getElementById('load').textContent = 'Błąd ładowania: ' + err.message; });
 
 // ---- interfejs
 document.querySelectorAll('input[type=range]').forEach(r =>
