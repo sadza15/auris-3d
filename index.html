@@ -90,7 +90,7 @@ new GLTFLoader().load('auris.glb', gltf => {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true;
       const m = o.material;
-      if (['Lakier_czarny_metalik', 'Szyby', 'Kola_i_detale'].includes(m.name)) m.side = THREE.DoubleSide;
+      if (!m.name.startsWith('Tablica') && m.name !== 'Wnetrze_tapicerka') m.side = THREE.DoubleSide;
       if (m.name === 'Lakier_czarny_metalik') { m.envMapIntensity = 1.4; }
       if (m.name === 'Szyby') { m.envMapIntensity = 1.6; m.roughness = 0.05; }
       if (m.name === 'Reflektory' && !lampMats.includes(m)) lampMats.push(m);
@@ -153,6 +153,6 @@ renderer.setAnimationLoop(() => {
   controls.update(); renderer.render(scene, camera);
 });
 </script>
-<div style="position:absolute;bottom:8px;right:10px;color:#777;font-size:11px">Model: <a style="color:#999" href="https://sketchfab.com/3d-models/toyota-auris-wagon-21b2d277397049879e2756b63199ded8">Toyota Auris wagon</a> – Lassi Kaukonen, <a style="color:#999" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (zmieniony: lakier, tablice, ruchome części, światła)</div>
+<div style="position:absolute;bottom:8px;right:10px;color:#777;font-size:11px">Model: <a style="color:#999" href="https://sketchfab.com/3d-models/toyota-auris-wagon-21b2d277397049879e2756b63199ded8">Toyota Auris wagon</a> – Lassi Kaukonen, <a style="color:#999" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (zmieniony: materiały, tablice, ruchome części, światła)</div>
 </body>
 </html>
