@@ -91,7 +91,7 @@ new GLTFLoader().load('auris.glb', gltf => {
       o.castShadow = true; o.receiveShadow = true;
       const m = o.material;
       if (!m.name.startsWith('Tablica') && m.name !== 'Wnetrze_tapicerka') m.side = THREE.DoubleSide;
-      if (m.name === 'Lakier_czarny_metalik') { m.envMapIntensity = 1.4; }
+      if (m.name === 'Lakier_czarny_metalik') { m.metalness = 0.55; m.roughness = 0.3; m.color.setRGB(0.004, 0.004, 0.005); m.envMapIntensity = 0.9; m.userData.env = 0.9; }
       if (m.name === 'Szyby') { m.envMapIntensity = 1.6; m.roughness = 0.05; }
       if (m.name === 'Reflektory' && !lampMats.includes(m)) lampMats.push(m);
       if (m.name === 'Lampy_tyl' && !tailMats.includes(m)) tailMats.push(m);
