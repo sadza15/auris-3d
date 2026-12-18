@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Toyota Auris Touring Sports – PV-091-Z</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Segoe UI,Arial,sans-serif}
+  #panel{position:absolute;top:12px;left:12px;background:rgba(20,20,24,.82);color:#eee;padding:14px 16px;border-radius:10px;width:250px;backdrop-filter:blur(6px)}
+  #panel h1{font-size:15px;margin:0 0 4px} #panel .plate{display:inline-block;background:#f5b800;color:#000;font-weight:700;padding:1px 6px;border-radius:3px;border-left:8px solid #003399;font-size:13px}
+  label{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:7px 0}
+  input[type=range]{width:120px}
+  button{background:#333;color:#eee;border:1px solid #555;border-radius:6px;padding:6px 8px;margin:4px 4px 0 0;cursor:pointer;font-size:12px}
+  button:hover{background:#444} button.on{background:#f5b800;color:#000;border-color:#f5b800}
+  #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:18px}
+  #help{position:absolute;bottom:10px;left:12px;color:#888;font-size:12px}
+  @media (max-width:700px){#panel{width:200px;padding:10px;font-size:12px}input[type=range]{width:90px}#help{display:none}}
+  #panel.zwin label,#panel.zwin div{display:none}
+  #panel h1{cursor:pointer}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="load">Ładowanie modelu…</div>
+<div id="panel">
+  <h1 onclick="this.parentNode.classList.toggle('zwin')">Toyota Auris TS 2019 ▾</h1><span class="plate">PV-091-Z</span>
+  <label>Drzwi kierowcy <input type="range" min="0" max="1" step="0.01" value="0" data-k="dlp"></label>
+  <label>Drzwi pasażera <input type="range" min="0" max="1" step="0.01" value="0" data-k="dpp"></label>
+  <label>Lewe tylne <input type="range" min="0" max="1" step="0.01" value="0" data-k="dlt"></label>
+  <label>Prawe tylne <input type="range" min="0" max="1" step="0.01" value="0" data-k="dpt"></label>
+  <label>Klapa bagażnika <input type="range" min="0" max="1" step="0.01" value="0" data-k="klapa"></label>
+  <label>Maska <input type="range" min="0" max="1" step="0.01" value="0" data-k="maska"></label>
+  <div>
+    <button id="all">Otwórz wszystko</button><button id="none">Zamknij</button><br>
+    <button id="lights">💡 Światła</button><button id="night">🌙 Noc</button><button id="spin">↻ Obrót</button>
+  </div>
+</div>
+<div id="help">Lewy przycisk: obrót · kółko: zoom · prawy przycisk: przesuwanie</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envDay = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.environment = envDay;
+const DAY_BG = new THREE.Color(0xcfd6de), NIGHT_BG = new THREE.Color(0x05070c);
+scene.background = DAY_BG.clone();
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 200);
+camera.position.set(-3.2, 1.6, 4.8);
+if (innerWidth < innerHeight) camera.position.set(-5.5, 2.6, 8.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(2.3, 0.65, 0); controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 2; controls.maxDistance = 20;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x666666, 1.2); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-4, 8, 5); sun.target.position.set(2.3, 0, 0); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 64),
+  new THREE.MeshStandardMaterial({ color: 0x8a8d92, roughness: 0.75 }));
+ground.rotation.x = -Math.PI / 2; ground.position.x = 2.3; ground.receiveShadow = true; scene.add(ground);
+
+// ---- stan
+const target = { dlp: 0, dpp: 0, dlt: 0, dpt: 0, klapa: 0, maska: 0 }, cur = { ...target };
+let lightsOn = false, night = false, spin = false;
+const P = {}; const lampMats = []; const tailMats = []; const spots = []; const tails = [];
+const A = THREE.MathUtils.degToRad(68);
+
+new GLTFLoader().load('auris.glb', gltf => {
+  const root = gltf.scene;
+  root.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      const m = o.material;
+      if (['Lakier_czarny_metalik', 'Szyby', 'Kola_i_detale'].includes(m.name)) m.side = THREE.DoubleSide;
+      if (m.name === 'Lakier_czarny_metalik') { m.envMapIntensity = 1.4; }
+      if (m.name === 'Szyby') { m.envMapIntensity = 1.6; m.roughness = 0.05; }
+      if (m.name === 'Reflektory' && !lampMats.includes(m)) lampMats.push(m);
+      if (m.name === 'Lampy_tyl' && !tailMats.includes(m)) tailMats.push(m);
+    }
+  });
+  ['Drzwi_lewe_przednie', 'Drzwi_prawe_przednie', 'Drzwi_lewe_tylne', 'Drzwi_prawe_tylne', 'Klapa_tyl', 'Maska']
+    .forEach(n => P[n] = root.getObjectByName(n));
+  const car = root.getObjectByName('Karoseria');
+  for (const s of [1, -1]) {   // z>0 = lewa strona
+    const sp = new THREE.SpotLight(0xfff2dd, 0, 40, THREE.MathUtils.degToRad(28), 0.45, 1.5);
+    sp.position.set(0.15, 0.75, s * 0.58); sp.target.position.set(-8, 0, s * 1.2);
+    car.add(sp, sp.target); spots.push(sp);
+    const pl = new THREE.PointLight(0xff1a08, 0, 4, 2);
+    pl.position.set(4.62, 0.93, s * 0.6); car.add(pl); tails.push(pl);
+  }
+  scene.add(root);
+  document.getElementById('load').remove();
+}, x => { if (x.total) document.getElementById('load').textContent = 'Ładowanie modelu… ' + Math.round(100 * x.loaded / x.total) + '%'; });
+
+// ---- interfejs
+document.querySelectorAll('input[type=range]').forEach(r =>
+  r.addEventListener('input', () => target[r.dataset.k] = +r.value));
+const setAll = v => document.querySelectorAll('input[type=range]').forEach(r => { r.value = v; target[r.dataset.k] = v; });
+document.getElementById('all').onclick = () => setAll(1);
+document.getElementById('none').onclick = () => setAll(0);
+const tog = (id, fn) => { const b = document.getElementById(id); b.onclick = () => b.classList.toggle('on', fn()); };
+tog('lights', () => (lightsOn = !lightsOn));
+tog('night', () => (night = !night));
+tog('spin', () => (spin = !spin));
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+let li = 0, ni = 0;
+renderer.setAnimationLoop(() => {
+  for (const k in cur) cur[k] += (target[k] - cur[k]) * 0.12;
+  li += ((lightsOn ? 1 : 0) - li) * 0.2; ni += ((night ? 1 : 0) - ni) * 0.08;
+  if (P.Maska) {
+    P.Drzwi_lewe_przednie.rotation.y = -A * cur.dlp;
+    P.Drzwi_prawe_przednie.rotation.y = A * cur.dpp;
+    P.Drzwi_lewe_tylne.rotation.y = -A * cur.dlt;
+    P.Drzwi_prawe_tylne.rotation.y = A * cur.dpt;
+    P.Klapa_tyl.rotation.z = THREE.MathUtils.degToRad(85) * cur.klapa;
+    P.Maska.rotation.z = -THREE.MathUtils.degToRad(52) * cur.maska;
+  }
+  lampMats.forEach(m => { m.emissive.setRGB(1, 0.97, 0.9); m.emissiveIntensity = 6 * li; });
+  tailMats.forEach(m => { m.emissive.setRGB(1, 0.04, 0.02); m.emissiveIntensity = 5 * li; });
+  spots.forEach(s => s.intensity = 60 * li);
+  tails.forEach(t => t.intensity = 1.5 * li);
+  scene.background.copy(DAY_BG).lerp(NIGHT_BG, ni);
+  sun.intensity = 2.2 * (1 - ni) + 0.02; hemi.intensity = 1.2 * (1 - ni) + 0.05;
+  renderer.toneMappingExposure = 1 - 0.35 * ni;
+  scene.environmentIntensity = 1 - 0.85 * ni;
+  scene.traverse(o => { if (o.isMesh && o.material.envMapIntensity !== undefined && !o.material.userData.base) o.material.userData.base = o.material.envMapIntensity; });
+  scene.traverse(o => { if (o.isMesh && o.material.userData.base) o.material.envMapIntensity = o.material.userData.base * (1 - 0.85 * ni); });
+  if (spin) controls.autoRotate = true, controls.autoRotateSpeed = 1.2; else controls.autoRotate = false;
+  controls.update(); renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
